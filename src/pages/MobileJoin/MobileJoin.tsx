@@ -7,7 +7,7 @@ export default function MobileJoin() {
   return (
     <div className="mobile-join-wrap">
       <div className="header-box">
-        <div className="muxi-box" onClick={() => window.open('https://m.muxi-tech.xyz/')}>
+        <div className="muxi-box" onClick={() => window.open('https://m.muxixyz.com/')}>
           木犀官网
         </div>
         <div className="muxi-logo-box">
