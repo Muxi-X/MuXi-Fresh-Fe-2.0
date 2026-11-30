@@ -10,7 +10,7 @@ export default function Join() {
         <img src={'https://muxi-fresh.muxixyz.com/fe-static/muxistudio.png'} alt="#" />
       </div>
       <div className="join-btn-box">
-        <span className="join-btn" onClick={() => window.open('https://muxi-tech.xyz/')}>
+        <span className="join-btn" onClick={() => window.open('https://www.muxixyz.com/')}>
           进入官网
         </span>
         <span className="join-btn" onClick={() => navigate('/app')}>
