@@ -142,19 +142,6 @@ const MobileHomepage: React.FC = () => {
               ></Image>
               提交作业
             </div>
-            {/* <div
-              className={'mobileLayoutContentBoxs'}
-              onClick={() => {
-                navigationClick('/app/test');
-              }}
-            >
-              <Image
-                src={'https://muxi-fresh.muxixyz.com/fe-static/submit-test.png'}
-                width={'20vw'}
-                preview={false}
-              ></Image>
-              入职测验
-            </div> */}
           </div>
         </Content>
       </Layout>
