@@ -3,10 +3,16 @@ import './MobileSignIn.less';
 import { Input, Modal, message } from 'antd';
 import { FrownOutlined, SmileOutlined } from '@ant-design/icons';
 import { get, post, postPwd } from '../../fetch';
+import GraphCaptcha from '../../components/GraphCaptcha';
+import {
+  getRequestErrorMessage,
+  isPasswordTooLong,
+  PASSWORD_TOO_LONG_MESSAGE,
+  useSendVerificationCode,
+} from '../../utils/captcha';
 import { CodeImg, SignInResult, VerifyResult } from './MobileSignIn';
 import { useNavigate } from 'react-router-dom';
 import { GetAuthSetPasswordResult } from '../PersonalPage/PersonalPage';
-import { SendEmailResult } from '../SignUp/SignUp';
 import { ChangeUserInfoResult } from '../HomePage/UserInfo';
 
 const MobileSignIn: React.FC = () => {
@@ -23,6 +29,19 @@ const MobileSignIn: React.FC = () => {
   const [isSend, setIsSend] = useState(false);
   const [countdown, setCountdown] = useState(60);
 
+  const {
+    imageBase64,
+    captchaCode,
+    setCaptchaCode,
+    captchaLoading,
+    sending,
+    canSend,
+    markCaptchaImageFailed,
+    refreshCaptcha,
+    resetCaptcha,
+    sendCode,
+  } = useSendVerificationCode();
+
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -36,6 +55,7 @@ const MobileSignIn: React.FC = () => {
           clearTimeout(timer);
         }
       }, 1000);
+      return () => clearTimeout(timer);
     }
   }, [countdown, isSend]);
 
@@ -53,7 +73,7 @@ const MobileSignIn: React.FC = () => {
     );
   };
 
-  const sendVerificationCode = (email: string, type: string) => {
+  const sendVerificationCode = async (email: string, type: string) => {
     const testEmail =
       /^[\w!#$%&'*+/=?^_`{|}~-]+(?:\.[\w!#$%&'*+/=?^_`{|}~-]+)*@(?:[\w](?:[\w-]*[\w])?\.)+[\w](?:[\w-]*[\w])?$/;
     const isEmail = testEmail.test(email);
@@ -64,29 +84,20 @@ const MobileSignIn: React.FC = () => {
       return;
     }
 
-    const req = {
-      email: email,
-      type: type,
-    };
-
-    post('/auth/send-verification-code', req, false).then(
-      (r: SendEmailResult) => {
-        const { code } = r;
-        if (code === 200) {
-          void message.success('验证码已发送！');
-          setIsSend(true);
-        } else {
-          void message.error(`${r.msg}，请重试！`);
-        }
-      },
-      (e) => {
-        console.error(e);
-        void message.error('获取验证码失败，请重试');
-      },
-    );
+    try {
+      const sent = await sendCode(email, type);
+      if (sent) {
+        void message.success('验证码已发送！');
+        setIsSend(true);
+      }
+    } catch (e) {
+      console.error(e);
+      void message.error(getRequestErrorMessage(e));
+    }
   };
 
   const showPasswordModal = () => {
+    refreshCaptcha();
     setIsPasswordModalOpen(true);
   };
 
@@ -102,6 +113,11 @@ const MobileSignIn: React.FC = () => {
 
     if (verifyCode === '') {
       void message.error('请填写验证码！');
+      return;
+    }
+
+    if (isPasswordTooLong(newPassword)) {
+      void message.error(PASSWORD_TOO_LONG_MESSAGE);
       return;
     }
 
@@ -151,6 +167,7 @@ const MobileSignIn: React.FC = () => {
     setVerifyCode('');
     setEmail('');
     setNewPassword('');
+    resetCaptcha();
     setIsSend(false);
     setCountdown(60);
   };
@@ -305,7 +322,15 @@ const MobileSignIn: React.FC = () => {
           <div className="box-label">邮箱:</div>
           <Input
             className="input-field"
-            onChange={(e) => setEmail(e.target.value)}
+            disabled={sending}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              setVerifyCode('');
+              if (isSend) {
+                setIsSend(false);
+                setCountdown(60);
+              }
+            }}
             value={email}
             placeholder="请输入邮箱"
           />
@@ -320,6 +345,14 @@ const MobileSignIn: React.FC = () => {
             required
           />
         </div>
+        <GraphCaptcha
+          value={captchaCode}
+          onChange={setCaptchaCode}
+          imageBase64={imageBase64}
+          loading={captchaLoading}
+          onRefresh={refreshCaptcha}
+          onImageError={markCaptchaImageFailed}
+        />
         <div className="verifyCode-box">
           <div className="box-label">验证码:</div>
           <Input
@@ -329,12 +362,14 @@ const MobileSignIn: React.FC = () => {
             required
           />
           {!isSend ? (
-            <div
-              className="get-verifyCode-btn"
-              onClick={() => sendVerificationCode(email, 'set_password')}
+            <button
+              type="button"
+              className={`get-verifyCode-btn${!canSend ? ' send-code-disabled' : ''}`}
+              disabled={!canSend}
+              onClick={() => void sendVerificationCode(email, 'set_password')}
             >
               获取验证码
-            </div>
+            </button>
           ) : (
             <div className="countdown-box">{`${countdown}s`}</div>
           )}

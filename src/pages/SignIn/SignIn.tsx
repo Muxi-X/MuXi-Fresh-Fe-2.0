@@ -1,17 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import { Input, Modal, message } from 'antd';
 import './SignIn.less';
-import { get, post, postPwd } from '../../fetch';
-import { CodeImg, VerifyResult } from './Captcha.ts';
+import { post, postPwd } from '../../fetch';
+import GraphCaptcha from '../../components/GraphCaptcha';
+import {
+  getRequestErrorMessage,
+  isPasswordTooLong,
+  PASSWORD_TOO_LONG_MESSAGE,
+  useSendVerificationCode,
+} from '../../utils/captcha';
 import { useNavigate } from 'react-router-dom';
 import { SignInResult } from './SignIn.ts';
 import { ChangeUserInfoResult } from '../HomePage/UserInfo.ts';
 import { GetAuthSetPasswordResult } from '../PersonalPage/PersonalPage.ts';
-import { SendEmailResult } from '../SignUp/SignUp.ts';
 
 const SignIn: React.FC = () => {
-  const [codeImg, setCodeImg] = useState('');
-  const [imgId, setImgId] = useState('');
   const [account, setAccount] = useState('');
   const [password, setPassword] = useState('');
   const [verifyCode, setVerifyCode] = useState('');
@@ -22,6 +25,19 @@ const SignIn: React.FC = () => {
 
   const [isSend, setIsSend] = useState(false);
   const [countdown, setCountdown] = useState(60);
+
+  const {
+    imageBase64,
+    captchaCode,
+    setCaptchaCode,
+    captchaLoading,
+    sending,
+    canSend,
+    markCaptchaImageFailed,
+    refreshCaptcha,
+    resetCaptcha,
+    sendCode,
+  } = useSendVerificationCode();
 
   const navigate = useNavigate();
 
@@ -36,25 +52,11 @@ const SignIn: React.FC = () => {
           clearTimeout(timer);
         }
       }, 1000);
+      return () => clearTimeout(timer);
     }
   }, [countdown, isSend]);
 
-  // const getCodeImg = () => {
-  //   get('/auth/get-captcha', false).then(
-  //     (r: CodeImg) => {
-  //       const { image_base64, image_id } = r.data;
-  //       setCodeImg(image_base64);
-  //       setImgId(image_id);
-  //       console.log(image_id);
-  //     },
-  //     (e) => {
-  //       void message.error('获取验证码失败，请稍后重试');
-  //       console.error(e);
-  //     },
-  //   );
-  // };
-
-  const sendVerificationCode = (email: string, type: string) => {
+  const sendVerificationCode = async (email: string, type: string) => {
     const testEmail =
       /^[\w!#$%&'*+/=?^_`{|}~-]+(?:\.[\w!#$%&'*+/=?^_`{|}~-]+)*@(?:[\w](?:[\w-]*[\w])?\.)+[\w](?:[\w-]*[\w])?$/;
     const isEmail = testEmail.test(email);
@@ -65,29 +67,20 @@ const SignIn: React.FC = () => {
       return;
     }
 
-    const req = {
-      email: email,
-      type: type,
-    };
-
-    post('/auth/send-verification-code', req, false).then(
-      (r: SendEmailResult) => {
-        const { code } = r;
-        if (code === 200) {
-          void message.success('验证码已发送！');
-          setIsSend(true);
-        } else {
-          void message.error(`${r.msg}，请重试！`);
-        }
-      },
-      (e) => {
-        console.error(e);
-        void message.error('获取验证码失败，请重试');
-      },
-    );
+    try {
+      const sent = await sendCode(email, type);
+      if (sent) {
+        void message.success('验证码已发送！');
+        setIsSend(true);
+      }
+    } catch (e) {
+      console.error(e);
+      void message.error(getRequestErrorMessage(e));
+    }
   };
 
   const showPasswordModal = () => {
+    refreshCaptcha();
     setIsPasswordModalOpen(true);
   };
 
@@ -103,6 +96,11 @@ const SignIn: React.FC = () => {
 
     if (verifyCode === '') {
       void message.error('请填写验证码！');
+      return;
+    }
+
+    if (isPasswordTooLong(newPassword)) {
+      void message.error(PASSWORD_TOO_LONG_MESSAGE);
       return;
     }
 
@@ -152,6 +150,7 @@ const SignIn: React.FC = () => {
     setVerifyCode('');
     setEmail('');
     setNewPassword('');
+    resetCaptcha();
     setIsSend(false);
     setCountdown(60);
   };
@@ -320,7 +319,15 @@ const SignIn: React.FC = () => {
           <div className="box-label">邮箱:</div>
           <Input
             className="input-field"
-            onChange={(e) => setEmail(e.target.value)}
+            disabled={sending}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              setVerifyCode('');
+              if (isSend) {
+                setIsSend(false);
+                setCountdown(60);
+              }
+            }}
             value={email}
             placeholder="请输入邮箱"
           />
@@ -334,6 +341,14 @@ const SignIn: React.FC = () => {
             placeholder="请输入新密码"
           />
         </div>
+        <GraphCaptcha
+          value={captchaCode}
+          onChange={setCaptchaCode}
+          imageBase64={imageBase64}
+          loading={captchaLoading}
+          onRefresh={refreshCaptcha}
+          onImageError={markCaptchaImageFailed}
+        />
         <div className="verifyCode-box">
           <div className="box-label">验证码:</div>
           <Input
@@ -343,12 +358,14 @@ const SignIn: React.FC = () => {
             required
           />
           {!isSend ? (
-            <div
-              className="get-verifyCode-btn"
-              onClick={() => sendVerificationCode(email, 'set_password')}
+            <button
+              type="button"
+              className={`get-verifyCode-btn${!canSend ? ' send-code-disabled' : ''}`}
+              disabled={!canSend}
+              onClick={() => void sendVerificationCode(email, 'set_password')}
             >
               获取验证码
-            </div>
+            </button>
           ) : (
             <div className="countdown-box">{`${countdown}s`}</div>
           )}

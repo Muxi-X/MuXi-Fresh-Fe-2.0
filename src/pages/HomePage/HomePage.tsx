@@ -12,7 +12,8 @@ import {
 import { get, post } from '../../fetch';
 import { qiniuCustomRequest, QiniuUploadResponse } from '../../utils/qiniuUpload';
 import schoolData from './SchoolData';
-import { SendEmailResult } from '../SignUp/SignUp';
+import GraphCaptcha from '../../components/GraphCaptcha';
+import { getRequestErrorMessage, useSendVerificationCode } from '../../utils/captcha';
 
 const ShowInfo = ({ changeEditState }: { changeEditState: () => void }) => {
   const [userInfo, setUserInfo] = useState<UserInfo>({
@@ -35,6 +36,19 @@ const ShowInfo = ({ changeEditState }: { changeEditState: () => void }) => {
   const [password, setPassword] = useState('');
   const [isIdModalOpen, setIsIdModalOpen] = useState(false);
 
+  const {
+    imageBase64,
+    captchaCode,
+    setCaptchaCode,
+    captchaLoading,
+    sending,
+    canSend,
+    markCaptchaImageFailed,
+    refreshCaptcha,
+    resetCaptcha,
+    sendCode,
+  } = useSendVerificationCode();
+
   useEffect(() => {
     void get('/users/my-info', true).then(
       (r: GetUserInfoResult) => {
@@ -51,6 +65,7 @@ const ShowInfo = ({ changeEditState }: { changeEditState: () => void }) => {
   }, []);
 
   const showEmailModal = () => {
+    refreshCaptcha();
     setIsEmailModalOpen(true);
   };
 
@@ -81,33 +96,26 @@ const ShowInfo = ({ changeEditState }: { changeEditState: () => void }) => {
       },
     );
     setIsEmailModalOpen(false);
+    resetCaptcha();
   };
 
   const cancelEmailModal = () => {
     setIsEmailModalOpen(false);
     setNewEmail('');
     setVerifyCode('');
+    resetCaptcha();
   };
 
-  const sendVerificationCode = () => {
-    const req = {
-      email: newEmail,
-      type: 'set_email',
-    };
-
-    post('/auth/send-verification-code', req, false).then(
-      (r: SendEmailResult) => {
-        const { flag } = r.data;
-        if (flag) {
-          void message.success('验证码已发送！');
-          // setIsSend(true);
-        }
-      },
-      (e) => {
-        console.error(e);
-        void message.error('获取验证码失败，请重试');
-      },
-    );
+  const sendVerificationCode = async () => {
+    try {
+      const sent = await sendCode(newEmail, 'set_email');
+      if (sent) {
+        void message.success('验证码已发送！');
+      }
+    } catch (e) {
+      console.error(e);
+      void message.error(getRequestErrorMessage(e));
+    }
   };
 
   const showStudentIdModal = () => {
@@ -224,12 +232,24 @@ const ShowInfo = ({ changeEditState }: { changeEditState: () => void }) => {
           <div className="box-label">新邮箱:</div>
           <Input
             className="input-field"
-            onChange={(e) => setNewEmail(e.target.value)}
+            disabled={sending}
+            onChange={(e) => {
+              setNewEmail(e.target.value);
+              setVerifyCode('');
+            }}
             value={newEmail}
             type="email"
             placeholder="请输入邮箱"
           />
         </div>
+        <GraphCaptcha
+          value={captchaCode}
+          onChange={setCaptchaCode}
+          imageBase64={imageBase64}
+          loading={captchaLoading}
+          onRefresh={refreshCaptcha}
+          onImageError={markCaptchaImageFailed}
+        />
         <div className="verifyCode-box">
           <div className="box-label">验证码:</div>
           <Input
@@ -237,9 +257,14 @@ const ShowInfo = ({ changeEditState }: { changeEditState: () => void }) => {
             value={verifyCode}
             onChange={(e) => setVerifyCode(e.target.value)}
           />
-          <div className="get-verifyCode-btn" onClick={sendVerificationCode}>
+          <button
+            type="button"
+            className={`get-verifyCode-btn${!canSend ? ' send-code-disabled' : ''}`}
+            disabled={!canSend}
+            onClick={() => void sendVerificationCode()}
+          >
             获取验证码
-          </div>
+          </button>
         </div>
       </Modal>
       <Modal
@@ -293,6 +318,19 @@ const EditInfo = ({ changeEditState }: { changeEditState: () => void }) => {
   const [password, setPassword] = useState('');
   const [isIdModalOpen, setIsIdModalOpen] = useState(false);
 
+  const {
+    imageBase64,
+    captchaCode,
+    setCaptchaCode,
+    captchaLoading,
+    sending,
+    canSend,
+    markCaptchaImageFailed,
+    refreshCaptcha,
+    resetCaptcha,
+    sendCode,
+  } = useSendVerificationCode();
+
   useEffect(() => {
     void get('/users/my-info', true).then(
       (r: GetUserInfoResult) => {
@@ -333,6 +371,7 @@ const EditInfo = ({ changeEditState }: { changeEditState: () => void }) => {
   };
 
   const showEmailModal = () => {
+    refreshCaptcha();
     setIsEmailModalOpen(true);
   };
 
@@ -363,33 +402,26 @@ const EditInfo = ({ changeEditState }: { changeEditState: () => void }) => {
       },
     );
     setIsEmailModalOpen(false);
+    resetCaptcha();
   };
 
   const cancelEmailModal = () => {
     setIsEmailModalOpen(false);
     setNewEmail('');
     setVerifyCode('');
+    resetCaptcha();
   };
 
-  const sendVerificationCode = () => {
-    const req = {
-      email: newEmail,
-      type: 'set_email',
-    };
-
-    post('/auth/send-verification-code', req, false).then(
-      (r: SendEmailResult) => {
-        const { flag } = r.data;
-        if (flag) {
-          void message.success('验证码已发送！');
-          // setIsSend(true);
-        }
-      },
-      (e) => {
-        console.error(e);
-        void message.error('获取验证码失败，请重试');
-      },
-    );
+  const sendVerificationCode = async () => {
+    try {
+      const sent = await sendCode(newEmail, 'set_email');
+      if (sent) {
+        void message.success('验证码已发送！');
+      }
+    } catch (e) {
+      console.error(e);
+      void message.error(getRequestErrorMessage(e));
+    }
   };
 
   const showStudentIdModal = () => {
@@ -542,12 +574,24 @@ const EditInfo = ({ changeEditState }: { changeEditState: () => void }) => {
           <div className="box-label">新邮箱:</div>
           <Input
             className="input-field"
-            onChange={(e) => setNewEmail(e.target.value)}
+            disabled={sending}
+            onChange={(e) => {
+              setNewEmail(e.target.value);
+              setVerifyCode('');
+            }}
             value={newEmail}
             type="email"
             placeholder="请输入邮箱"
           />
         </div>
+        <GraphCaptcha
+          value={captchaCode}
+          onChange={setCaptchaCode}
+          imageBase64={imageBase64}
+          loading={captchaLoading}
+          onRefresh={refreshCaptcha}
+          onImageError={markCaptchaImageFailed}
+        />
         <div className="verifyCode-box">
           <div className="box-label">验证码:</div>
           <Input
@@ -555,9 +599,14 @@ const EditInfo = ({ changeEditState }: { changeEditState: () => void }) => {
             value={verifyCode}
             onChange={(e) => setVerifyCode(e.target.value)}
           />
-          <div className="get-verifyCode-btn" onClick={sendVerificationCode}>
+          <button
+            type="button"
+            className={`get-verifyCode-btn${!canSend ? ' send-code-disabled' : ''}`}
+            disabled={!canSend}
+            onClick={() => void sendVerificationCode()}
+          >
             获取验证码
-          </div>
+          </button>
         </div>
       </Modal>
       <Modal
