@@ -1,5 +1,5 @@
 import './Review.less';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { post, postBlob } from '../../fetch.ts';
 import { ReviewList, ReviewRow } from './ReviewList.ts';
 import ReviewYear from './components/ReviewYear/ReviewYear.tsx';
@@ -25,6 +25,7 @@ const Review = () => {
   });
   const [activeCycle, setActiveCycle] = useState<{ year: number; season: Season }>();
   const [cycleReady, setCycleReady] = useState(false);
+  const manuallySelectedCycle = useRef(false);
   const [reviewList, setReviewList] = useState<ReviewRow[]>([]);
   const [total, setTotal] = useState<number>(0);
   const [page, setPage] = useState<number>(1);
@@ -36,23 +37,42 @@ const Review = () => {
 
   useEffect(() => {
     let alive = true;
-    void getRecruitSetting().then(({ cycle }) => {
+    let resolved = false;
+    let pending = false;
+    const refreshCycle = async () => {
+      if (resolved || pending) return;
+      pending = true;
+      let { cycle } = await getRecruitSetting();
+      // A transient failure must not leave an early spring cycle unavailable.
+      if (alive && !/^(\d{4})(spring|autumn)$/.test(cycle)) {
+        ({ cycle } = await getRecruitSetting());
+      }
+      pending = false;
       if (!alive) return;
       const match = /^(\d{4})(spring|autumn)$/.exec(cycle);
+      resolved = Boolean(match);
       const active = match
         ? { year: Number(match[1]), season: match[2] as Season }
         : { year: new Date().getFullYear(), season: getCurrentSeason() };
       setActiveCycle(active);
-      setReviewFilter((previous) => ({ ...previous, ...active }));
+      if (!manuallySelectedCycle.current) {
+        setReviewFilter((previous) => ({ ...previous, ...active }));
+        setPage(1);
+      }
       setCycleReady(true);
-    });
+    };
+    const onFocus = () => void refreshCycle();
+    void refreshCycle();
+    window.addEventListener('focus', onFocus);
     return () => {
       alive = false;
+      window.removeEventListener('focus', onFocus);
     };
   }, []);
 
   const changeYear = (value: YearSeason) => {
     if (value) {
+      manuallySelectedCycle.current = true;
       setReviewFilter((preReviewFilter) => ({
         ...preReviewFilter,
         year: Number(value.slice(0, 4)),

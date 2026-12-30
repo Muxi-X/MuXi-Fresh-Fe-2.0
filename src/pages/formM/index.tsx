@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import './index.less';
 import { post, put, get } from '../../fetch';
 import { qiniuCustomRequest, QiniuUploadResponse } from '../../utils/qiniuUpload';
@@ -307,6 +307,7 @@ const FormForMobile: React.FC = () => {
   };
 
   const [isPastDeadline, setIsPastDeadline] = useState(false);
+  const deadlineWarningShown = useRef(false);
   const graders = useMemo(() => grader(), []);
 
   useEffect(() => {
@@ -317,7 +318,10 @@ const FormForMobile: React.FC = () => {
       void hasRecruitDeadlinePassed().then((passed) => {
         if (!alive || id !== requestId) return;
         setIsPastDeadline(passed);
-        if (passed) void message.warning('未在报名时间内');
+        if (passed && !deadlineWarningShown.current) {
+          deadlineWarningShown.current = true;
+          void message.warning('未在报名时间内');
+        }
       });
     };
     refreshDeadline();
