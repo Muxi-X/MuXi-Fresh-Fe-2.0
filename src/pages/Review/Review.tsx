@@ -9,6 +9,7 @@ import ReviewTable from './components/ReviewTable/ReviewTable.tsx';
 import { Button, message } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import { getCurrentSeason } from '../../utils/GetYearSeason/getReviewYear.ts';
+import { getRecruitSetting } from '../../utils/recruitDeadline';
 
 const PAGE_SIZE = 20;
 
@@ -22,6 +23,8 @@ const Review = () => {
     status: '',
     year: new Date().getFullYear(),
   });
+  const [activeCycle, setActiveCycle] = useState<{ year: number; season: Season }>();
+  const [cycleReady, setCycleReady] = useState(false);
   const [reviewList, setReviewList] = useState<ReviewRow[]>([]);
   const [total, setTotal] = useState<number>(0);
   const [page, setPage] = useState<number>(1);
@@ -30,6 +33,23 @@ const Review = () => {
   const [refreshFlag, setRefreshFlag] = useState<number>(0);
 
   const navigate = useNavigate();
+
+  useEffect(() => {
+    let alive = true;
+    void getRecruitSetting().then(({ cycle }) => {
+      if (!alive) return;
+      const match = /^(\d{4})(spring|autumn)$/.exec(cycle);
+      const active = match
+        ? { year: Number(match[1]), season: match[2] as Season }
+        : { year: new Date().getFullYear(), season: getCurrentSeason() };
+      setActiveCycle(active);
+      setReviewFilter((previous) => ({ ...previous, ...active }));
+      setCycleReady(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const changeYear = (value: YearSeason) => {
     if (value) {
@@ -59,6 +79,7 @@ const Review = () => {
   };
 
   useEffect(() => {
+    if (!cycleReady) return;
     let cancelled = false;
     setLoading(true);
     post('/review/', { ...reviewFilter, page, page_size: PAGE_SIZE })
@@ -85,7 +106,7 @@ const Review = () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reviewFilter, page, refreshFlag]);
+  }, [cycleReady, reviewFilter, page, refreshFlag]);
 
   const handleExport = async () => {
     setExporting(true);
@@ -118,12 +139,17 @@ const Review = () => {
   return (
     <div className={'reviewContent'}>
       <div className={'reviewGroup'}>
-        <ReviewYear changeYear={changeYear} />
+        <ReviewYear
+          changeYear={changeYear}
+          activeCycle={activeCycle}
+          value={`${reviewFilter.year}${reviewFilter.season}`}
+          disabled={!cycleReady}
+        />
         <ReviewGroupSelect reviewFilter={reviewFilter} changeGroup={changeGroup} />
       </div>
       <div className={'reviewList'}>
         <div className={'reviewListHeader'}>
-          <Button type="primary" loading={exporting} onClick={() => void handleExport()}>
+          <Button type="primary" loading={exporting} disabled={!cycleReady} onClick={() => void handleExport()}>
             导出 Excel
           </Button>
         </div>
