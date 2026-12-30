@@ -1,5 +1,6 @@
 .mobileSignUp-wrap {
-  height: 100vh;
+  min-height: 100vh;
+  height: auto;
   display: flex;
   flex-direction: column;
   background-color: #f1f1f1;
@@ -16,7 +17,9 @@
 
   .form-box {
     margin-top: -10vh;
-    height: 70vh;
+    min-height: 70vh;
+    height: auto;
+    padding-bottom: 32px;
     width: 100%;
     background-color: #f1f1f1;
     border-radius: 28px 28px 0 0;
@@ -62,6 +65,25 @@
     .check-password-box,
     .password-box {
       margin-top: 32px;
+    }
+
+    .graph-captcha-field {
+      margin-top: 32px;
+      width: 86vw;
+
+      .captcha-label {
+        flex-basis: 96px;
+        font-size: 20px;
+      }
+
+      .captcha-input {
+        font-size: 20px;
+      }
+
+      .captcha-image {
+        flex-basis: 100px;
+        width: 100px;
+      }
     }
 
     .verification-code-box {

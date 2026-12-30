@@ -14,7 +14,8 @@
   .signUp-wrap {
     margin: 0 auto;
     width: 840px;
-    height: 360px;
+    height: auto;
+    min-height: 360px;
     display: flex;
     justify-content: center;
     box-shadow: 0 0 20px 0 rgba(0, 0, 0, 0.15);
@@ -228,3 +229,25 @@
 }
 
 
+
+.signUp-form {
+  .graph-captcha-field {
+    margin: 0;
+    gap: 8px;
+
+    .captcha-label {
+      flex-basis: 96px;
+      font-size: 18px;
+    }
+
+    .captcha-input {
+      font-size: 16px;
+    }
+
+    .captcha-image {
+      flex-basis: 100px;
+      width: 100px;
+      height: 36px;
+    }
+  }
+}
