@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import './index.less';
-import { post, put, get } from '../../fetch';
+import { post, get, postWithMsg, putWithMsg } from '../../fetch';
 import { qiniuCustomRequest, QiniuUploadResponse } from '../../utils/qiniuUpload';
 import { message, Upload, Input, Radio, Select } from 'antd';
 import ImgCrop from 'antd-img-crop';
@@ -108,7 +108,7 @@ const FormForMobile: React.FC = () => {
       '请上传证件照',
     ];
     const send = () => {
-      post(`/form/`, {
+      postWithMsg(`/form/`, {
         avatar: avatar,
         major: major,
         grade: grade,
@@ -122,6 +122,15 @@ const FormForMobile: React.FC = () => {
       })
         .then((data: res) => {
           if (data.code === 200) {
+            void post('/users/', {
+              avatar: avatar2,
+              name: name,
+              nickname: nickname,
+              qq: contactWay['qq'],
+              school: academy,
+            }).catch((e) => {
+              console.error(e);
+            });
             void message.success('提交成功^_^');
             setTimeout(() => {
               navigate('/app');
@@ -132,17 +141,12 @@ const FormForMobile: React.FC = () => {
         })
         .catch((e) => {
           console.error(e);
-          void message.error('提交失败，请重试');
+          void message.error(
+            e instanceof Error && e.message === '未在报名时间内'
+              ? '未在报名时间内'
+              : '提交失败，请重试',
+          );
         });
-      post('/users/', {
-        avatar: avatar2,
-        name: name,
-        nickname: nickname,
-        qq: contactWay['qq'],
-        school: academy,
-      }).catch((e) => {
-        console.error(e);
-      });
     };
     for (let i = 0; i < arr.length; i++) {
       if (arr[i] === '') {
@@ -182,7 +186,7 @@ const FormForMobile: React.FC = () => {
       '请回答额外问题',
     ];
     const send = () => {
-      put(`/form/`, {
+      putWithMsg(`/form/`, {
         form_id: form_id,
         avatar: avatar,
         major: major,
@@ -197,6 +201,15 @@ const FormForMobile: React.FC = () => {
       })
         .then((data: res) => {
           if (data.code === 200) {
+            void post('/users/', {
+              avatar: avatar2,
+              name: name,
+              nickname: nickname,
+              qq: contactWay['qq'],
+              school: academy,
+            }).catch((e) => {
+              console.error(e);
+            });
             void message.success('提交成功^_^');
             setTimeout(() => {
               navigate('/app');
@@ -207,17 +220,12 @@ const FormForMobile: React.FC = () => {
         })
         .catch((e) => {
           console.error(e);
-          void message.error('提交失败，请重试');
+          void message.error(
+            e instanceof Error && e.message === '未在报名时间内'
+              ? '未在报名时间内'
+              : '提交失败，请重试',
+          );
         });
-      post('/users/', {
-        avatar: avatar2,
-        name: name,
-        nickname: nickname,
-        qq: contactWay['qq'],
-        school: academy,
-      }).catch((e) => {
-        console.error(e);
-      });
     };
     for (let i = 0; i < arr.length; i++) {
       if (arr[i] === '') {
@@ -306,15 +314,13 @@ const FormForMobile: React.FC = () => {
     }
   };
 
-  const [isPastDeadline, setIsPastDeadline] = useState(false);
   const graders = useMemo(() => grader(), []);
 
   useEffect(() => {
     let alive = true;
     void hasRecruitDeadlinePassed().then((isPastDeadline) => {
       if (!alive || !isPastDeadline) return;
-      setIsPastDeadline(true);
-      void message.warning('未在报名时间内');
+      void message.warning('当前届次已过报名截止时间，实际提交以服务端校验为准');
     });
 
     return () => {
@@ -700,15 +706,7 @@ const FormForMobile: React.FC = () => {
 
         <button
           className="change_next_formM"
-          onClick={
-            isPastDeadline
-              ? () => {
-                  void message.warning('未在报名时间内');
-                }
-              : formSetted
-              ? debounce(changeForm, 400)
-              : debounce(setForm, 400)
-          }
+          onClick={formSetted ? debounce(changeForm, 400) : debounce(setForm, 400)}
         >
           提交报名表
         </button>

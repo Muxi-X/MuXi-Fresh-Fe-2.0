@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import AuthorityManage from './pages/AuthorityManage/AuthorityManage.tsx';
 import Review from './pages/Review/Review.tsx';
+import RecruitDeadline from './pages/RecruitDeadline/RecruitDeadline.tsx';
 import Verify from './components/Verify/Verify.tsx';
 import SignIn from './pages/SignIn/SignIn.tsx';
 import SignUp from './pages/SignUp/SignUp.tsx';
@@ -84,6 +85,7 @@ export const router = createBrowserRouter(
               ],
             },
             { path: 'review', element: <Review /> }, // 审阅
+            { path: 'recruit-deadline', element: <RecruitDeadline /> },
             {
               // 权限管理
               path: 'authority-manage',

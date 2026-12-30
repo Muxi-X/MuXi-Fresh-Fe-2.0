@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { get, put, post } from '../../fetch';
+import { get, post, postWithMsg, putWithMsg } from '../../fetch';
 import { qiniuCustomRequest, QiniuUploadResponse } from '../../utils/qiniuUpload';
 import './index.less';
 import { ConfigProvider, message, Radio, Tooltip, Upload } from 'antd';
@@ -113,7 +113,7 @@ const FormForWeb: React.FC = () => {
       '请上传证件照',
     ];
     const send = () => {
-      post(`/form/`, {
+      postWithMsg(`/form/`, {
         form_id: form_id_self,
         avatar: avatar,
         major: major,
@@ -128,6 +128,15 @@ const FormForWeb: React.FC = () => {
       })
         .then((data: res) => {
           if (data.code === 200) {
+            void post('/users/', {
+              avatar: avatar2,
+              name: name,
+              nickname: nickname,
+              qq: contactWay['qq'],
+              school: academy,
+            }).catch((e) => {
+              console.error(e);
+            });
             void message.success('提交成功^_^');
             setformSetted(true);
           } else {
@@ -136,17 +145,12 @@ const FormForWeb: React.FC = () => {
         })
         .catch((e) => {
           console.error(e);
-          void message.error('提交失败，请重试');
+          void message.error(
+            e instanceof Error && e.message === '未在报名时间内'
+              ? '未在报名时间内'
+              : '提交失败，请重试',
+          );
         });
-      post('/users/', {
-        avatar: avatar2,
-        name: name,
-        nickname: nickname,
-        qq: contactWay['qq'],
-        school: academy,
-      }).catch((e) => {
-        console.error(e);
-      });
     };
     for (let i = 0; i < arr.length; i++) {
       if (arr[i] === '') {
@@ -186,7 +190,7 @@ const FormForWeb: React.FC = () => {
       '请回答额外问题',
     ];
     const send = () => {
-      put(`/form/`, {
+      putWithMsg(`/form/`, {
         form_id: form_id_self,
         avatar: avatar,
         major: major,
@@ -201,6 +205,15 @@ const FormForWeb: React.FC = () => {
       })
         .then((data: res) => {
           if (data.code === 200) {
+            void post('/users/', {
+              avatar: avatar2,
+              name: name,
+              nickname: nickname,
+              qq: contactWay['qq'],
+              school: academy,
+            }).catch((e) => {
+              console.error(e);
+            });
             void message.success('修改成功^_^');
             setformSetted(false);
           } else {
@@ -209,17 +222,12 @@ const FormForWeb: React.FC = () => {
         })
         .catch((e) => {
           console.error(e);
-          void message.error('修改失败，请重试');
+          void message.error(
+            e instanceof Error && e.message === '未在报名时间内'
+              ? '未在报名时间内'
+              : '修改失败，请重试',
+          );
         });
-      post('/users/', {
-        avatar: avatar2,
-        name: name,
-        nickname: nickname,
-        qq: contactWay['qq'],
-        school: academy,
-      }).catch((e) => {
-        console.error(e);
-      });
     };
     for (let i = 0; i < arr.length; i++) {
       if (arr[i] === '') {
@@ -315,20 +323,19 @@ const FormForWeb: React.FC = () => {
       void message.info('邮箱请在个人主页修改');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [contactWayselect2]);
-  const [isPastDeadline, setIsPastDeadline] = useState(false);
 
   useEffect(() => {
+    if (form_id) return;
     let alive = true;
     void hasRecruitDeadlinePassed().then((isPastDeadline) => {
       if (!alive || !isPastDeadline) return;
-      setIsPastDeadline(true);
-      void message.warning('未在报名时间内');
+      void message.warning('当前届次已过报名截止时间，实际提交以服务端校验为准');
     });
 
     return () => {
       alive = false;
     };
-  }, []);
+  }, [form_id]);
 
   const options = [
     {
@@ -723,13 +730,7 @@ const FormForWeb: React.FC = () => {
                     style={{ display: form_id ? 'none' : '' }}
                     className="send_formweb"
                     onClick={
-                      isPastDeadline
-                        ? () => {
-                            void message.warning('未在报名时间内');
-                          }
-                        : formSetted
-                        ? debounce(changeForm, 400)
-                        : debounce(setForm, 400)
+                      formSetted ? debounce(changeForm, 400) : debounce(setForm, 400)
                     }
                   >
                     {formSetted ? '完成修改' : '提交表格'}
