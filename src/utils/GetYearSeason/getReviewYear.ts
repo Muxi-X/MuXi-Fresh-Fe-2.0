@@ -16,9 +16,12 @@ const generateYearObject = (year: number, season: Season.Spring | Season.Autumn)
   label: `${year}年${chineseSeasons[season]}`,
 });
 
-export const generateYears = () => {
-  const currentYear = new Date().getFullYear();
-  const currentSeason = getCurrentSeason();
+// Review can provide the server-selected recruitment cycle. Homework keeps
+// its existing calendar-based generateYears() default.
+export const generateYears = (
+  currentYear = new Date().getFullYear(),
+  currentSeason = getCurrentSeason(),
+) => {
   let years: { value: string; label: string }[] = [];
 
   for (let year = currentYear - 1; year > currentYear - 4; year--) {

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { get, put, post } from '../../fetch';
 import { qiniuCustomRequest, QiniuUploadResponse } from '../../utils/qiniuUpload';
 import './index.less';
@@ -316,17 +316,28 @@ const FormForWeb: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [contactWayselect2]);
   const [isPastDeadline, setIsPastDeadline] = useState(false);
+  const deadlineWarningShown = useRef(false);
 
   useEffect(() => {
     let alive = true;
-    void hasRecruitDeadlinePassed().then((isPastDeadline) => {
-      if (!alive || !isPastDeadline) return;
-      setIsPastDeadline(true);
-      void message.warning('未在报名时间内');
-    });
+    let requestId = 0;
+    const refreshDeadline = () => {
+      const id = ++requestId;
+      void hasRecruitDeadlinePassed().then((passed) => {
+        if (!alive || id !== requestId) return;
+        setIsPastDeadline(passed);
+        if (passed && !deadlineWarningShown.current) {
+          deadlineWarningShown.current = true;
+          void message.warning('未在报名时间内');
+        }
+      });
+    };
+    refreshDeadline();
+    window.addEventListener('focus', refreshDeadline);
 
     return () => {
       alive = false;
+      window.removeEventListener('focus', refreshDeadline);
     };
   }, []);
 

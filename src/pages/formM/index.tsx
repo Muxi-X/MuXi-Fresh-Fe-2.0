@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import './index.less';
 import { post, put, get } from '../../fetch';
 import { qiniuCustomRequest, QiniuUploadResponse } from '../../utils/qiniuUpload';
@@ -307,18 +307,29 @@ const FormForMobile: React.FC = () => {
   };
 
   const [isPastDeadline, setIsPastDeadline] = useState(false);
+  const deadlineWarningShown = useRef(false);
   const graders = useMemo(() => grader(), []);
 
   useEffect(() => {
     let alive = true;
-    void hasRecruitDeadlinePassed().then((isPastDeadline) => {
-      if (!alive || !isPastDeadline) return;
-      setIsPastDeadline(true);
-      void message.warning('未在报名时间内');
-    });
+    let requestId = 0;
+    const refreshDeadline = () => {
+      const id = ++requestId;
+      void hasRecruitDeadlinePassed().then((passed) => {
+        if (!alive || id !== requestId) return;
+        setIsPastDeadline(passed);
+        if (passed && !deadlineWarningShown.current) {
+          deadlineWarningShown.current = true;
+          void message.warning('未在报名时间内');
+        }
+      });
+    };
+    refreshDeadline();
+    window.addEventListener('focus', refreshDeadline);
 
     return () => {
       alive = false;
+      window.removeEventListener('focus', refreshDeadline);
     };
   }, []);
 
