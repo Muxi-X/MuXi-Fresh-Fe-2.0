@@ -47,7 +47,34 @@ export async function post(url = '', data = {}, isToken = true): Promise<any> {
  * 与 post 行为一致，仅业务失败（code !== 200）时抛出后端 msg（缺省回退为 code）。
  * 供需要区分具体业务错误文案的场景使用（如面评保存的版本冲突提示）。
  */
-export async function postWithMsg(url = '', data = {}, isToken = true): Promise<any> {
+type BusinessResponse = {
+  code: number;
+  msg?: string;
+  [key: string]: unknown;
+};
+
+export function postWithMsg(
+  url = '',
+  data = {},
+  isToken = true,
+): Promise<BusinessResponse> {
+  return requestWithMsg('POST', url, data, isToken);
+}
+
+export function putWithMsg(
+  url = '',
+  data = {},
+  isToken = true,
+): Promise<BusinessResponse> {
+  return requestWithMsg('PUT', url, data, isToken);
+}
+
+async function requestWithMsg(
+  method: 'POST' | 'PUT',
+  url: string,
+  data: object,
+  isToken: boolean,
+): Promise<BusinessResponse> {
   const headers = new Headers({
     'Content-Type': 'application/json;charset=utf-8',
   });
@@ -61,7 +88,7 @@ export async function postWithMsg(url = '', data = {}, isToken = true): Promise<
   }
 
   const response = await fetch(`${preUrl}${url}`, {
-    method: 'POST',
+    method,
     headers,
     body: JSON.stringify(data),
   });
@@ -76,11 +103,7 @@ export async function postWithMsg(url = '', data = {}, isToken = true): Promise<
     throw new Error(`${response.status}`);
   }
 
-  const res = (await response.json()) as {
-    code?: number;
-    msg?: string;
-    [key: string]: unknown;
-  };
+  const res = (await response.json()) as BusinessResponse;
   if (res.code !== 200) {
     throw new Error(res.msg || `${res.code}`);
   }
@@ -119,7 +142,12 @@ export async function postBlob(url = '', data = {}, isToken = true) {
  *   个别接口（如 `/task/assigned/list/selected`）后端未包 `{ code, msg, data }`，
  *   直接返回业务数据，此时需传 false 跳过校验，否则 code 恒为 undefined 会误判为失败。
  */
-export async function get(url = '', isToken = true, checkCode = true): Promise<any> {
+export async function get(
+  url = '',
+  isToken = true,
+  checkCode = true,
+  cache?: RequestCache,
+): Promise<any> {
   const headers = new Headers({
     'Content-Type': 'application/json;charset=utf-8',
   });
@@ -136,6 +164,7 @@ export async function get(url = '', isToken = true, checkCode = true): Promise<a
     method: 'GET',
     headers,
     redirect: 'follow',
+    cache,
   });
 
   if (!response.ok) {

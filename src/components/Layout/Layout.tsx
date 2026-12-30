@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { get } from '../../fetch.ts';
 import { PersonalInformation } from '../../type/PersonalInformation.ts';
 import type { MenuProps } from 'antd';
+import { CalendarOutlined } from '@ant-design/icons';
 import {
   Avatar,
   ConfigProvider,
@@ -215,6 +216,18 @@ const Layout: React.FC<LayoutProps> = ({ identity, isForm }) => {
                 style={{ width: 25, marginRight: 4 }}
               />
               审阅
+            </div>
+          ),
+        }
+      : null,
+    identity === 'super_admin' || identity === 'admin'
+      ? {
+          key: '/app/recruit-deadline',
+          title: '招新时间',
+          label: (
+            <div className="layoutLink">
+              <CalendarOutlined style={{ fontSize: 20, marginRight: 4 }} />
+              招新时间
             </div>
           ),
         }
