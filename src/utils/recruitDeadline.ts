@@ -26,12 +26,22 @@ export async function setRecruitDeadline(
   return saved;
 }
 
+// Public read: deduplicate simultaneous requests, not completed settings.
+export type RecruitSetting = Pick<RecruitDeadlineSetting, 'cycle' | 'deadline'>;
+let deadlineRequest: Promise<RecruitSetting> | undefined;
+
+export function getRecruitSetting(): Promise<RecruitSetting> {
+  deadlineRequest ??= getRecruitDeadline()
+    .then(({ cycle, deadline }) => ({ cycle, deadline }))
+    .catch(() => ({ cycle: '', deadline: '' }))
+    .finally(() => {
+      deadlineRequest = undefined;
+    });
+  return deadlineRequest;
+}
+
 // 报名页只提供当前届次的提示；最终校验由后端完成，避免管理员延期后旧页面错误拦截。
 export async function hasRecruitDeadlinePassed(): Promise<boolean> {
-  try {
-    const { deadline } = await getRecruitDeadline();
-    return isRecruitDeadlinePast(deadline);
-  } catch {
-    return false;
-  }
+  const { deadline } = await getRecruitSetting();
+  return isRecruitDeadlinePast(deadline);
 }
